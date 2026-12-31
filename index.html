@@ -1,0 +1,1581 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#060b18">
+<link rel="icon" href="data:,">
+<title>С Новым годом</title>
+<!-- defer: если telegram.org вдруг недоступен, страница всё равно отрисуется сразу -->
+<script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #060b18; overflow: hidden; overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- новогоднее приветствие ---------- */
+  #greet {
+    position: fixed; left: 0; right: 0; z-index: 3; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; box-sizing: border-box; padding: 0 3vw;
+    font-family: "Georgia", "Times New Roman", "Noto Serif", "DejaVu Serif", serif;
+  }
+  .gline { display: block; white-space: nowrap; line-height: 1.2; }
+  .gline .ch {
+    display: inline-block; opacity: 0; will-change: transform, opacity;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent;
+  }
+  .g1 {
+    font-size: clamp(34px, 11vw, 76px); font-weight: 700; letter-spacing: .015em;
+    line-height: 1.08; padding: .06em 0 .05em; margin-top: -.06em;
+    filter: drop-shadow(0 0 18px rgba(255, 184, 82, .40)) drop-shadow(0 3px 2px rgba(40, 14, 0, .35));
+  }
+  .g1 .ch { background-image: linear-gradient(180deg, #fffdf4 0%, #ffeec6 32%, #ffc766 58%, #ffe2a0 80%, #fff7de 100%); }
+  .g2 {
+    font-size: clamp(15.5px, 4.6vw, 33px); font-weight: 400; letter-spacing: .035em;
+    margin-top: .42em; line-height: 1.32; padding: .04em 0 .08em;
+    filter: drop-shadow(0 0 12px rgba(180, 235, 220, .32));
+  }
+  .g2 .ch { background-image: linear-gradient(180deg, #f6fff8 0%, #d6efe6 42%, #ffe7b4 100%); }
+  .g3 {
+    font-size: clamp(23px, 6.7vw, 47px); font-weight: 700; letter-spacing: .11em;
+    margin-top: .14em; padding: .08em 0 .06em .11em; line-height: 1.28;
+    filter: drop-shadow(0 0 20px rgba(255, 198, 88, .55)) drop-shadow(0 0 4px rgba(255, 220, 140, .35));
+  }
+  .g3 .ch { background-image: linear-gradient(180deg, #fffbe9 0%, #ffe391 38%, #ffb23e 64%, #ffe7a2 86%, #fff8e2 100%); }
+  .gorn {
+    display: flex; align-items: center; justify-content: center; gap: .85em;
+    margin-top: .46em; height: 1.1em; opacity: 0; will-change: transform, opacity;
+    font-size: clamp(13px, 3.4vw, 22px); color: #ffd88a; text-shadow: 0 0 12px rgba(255, 196, 96, .75);
+  }
+  .gorn i { display: block; height: 1px; width: clamp(38px, 12vw, 96px); background: linear-gradient(90deg, rgba(255, 214, 138, 0), rgba(255, 214, 138, .85)); }
+  .gorn i:last-child { background: linear-gradient(90deg, rgba(255, 214, 138, .85), rgba(255, 214, 138, 0)); }
+  .gorn b { font-weight: 400; line-height: 1; transform: translateY(-.04em); }
+
+  /* ---------- окно «редактора кода» ---------- */
+  #code {
+    position: fixed; z-index: 4; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: min(100vw, 620px); height: clamp(140px, 27.5vh, 260px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: linear-gradient(180deg, rgba(12, 19, 34, .95), rgba(7, 11, 22, .97));
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -16px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .07);
+    overflow: hidden; pointer-events: none;
+  }
+  #code-head {
+    position: absolute; top: 0; left: 0; right: 0; height: 38px;
+    display: flex; align-items: center; padding: 0 16px; box-sizing: border-box;
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    font-size: clamp(10px, 2.9vw, 14px);
+  }
+  .dots { display: flex; gap: 8px; margin-right: 12px; }
+  .dots i { width: .78em; height: .78em; border-radius: 50%; display: block; }
+  .dots .r { background: #ff5f57; } .dots .y { background: #febc2e; } .dots .g { background: #28c840; }
+  .fname { color: #8f99aa; letter-spacing: .01em; white-space: nowrap; }
+  .x { margin-left: auto; color: #7f8999; font-size: 1.35em; line-height: 1; }
+  #code-body {
+    position: absolute; top: 38px; left: 0; right: 0; bottom: 0;
+    padding: 4px 0 0 14px; overflow: hidden;
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    font-size: clamp(8.6px, 2.55vw, 13px); color: #cfd6e0;
+  }
+  #code-rows { will-change: transform; }
+  .row { height: 1.55em; line-height: 1.55em; white-space: pre; }
+  .ln { display: inline-block; width: 2.3em; margin-right: 1.15em; text-align: right; color: #4b5462; }
+  .k  { color: #ff7ab2; }   /* ключевые слова */
+  .fn { color: #7db8ff; }   /* функции */
+  .n  { color: #ffb86c; }   /* числа */
+  .s  { color: #a9e06a; }   /* строки */
+  .cn { color: #ff8f9f; }   /* КОНСТАНТЫ */
+  .c  { color: #5a6473; }   /* комментарии */
+  .o  { color: #9aa4b4; }   /* операторы и пунктуация */
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="greet">
+  <div class="gline g1" id="gl1"></div>
+  <div class="gline g2" id="gl2"></div>
+  <div class="gorn" id="gorn"><i></i><b>✦</b><i></i></div>
+  <div class="gline g3" id="gl3"></div>
+</div>
+<div id="code">
+  <div id="code-head">
+    <span class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+    <span class="fname">elka.py — main()</span>
+    <span class="x">×</span>
+  </div>
+  <div id="code-body"><div id="code-rows"></div></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+/* ================= Telegram Mini App ================= */
+// Скрипт Telegram грузится с defer, поэтому инициализируемся и сразу, и после загрузки страницы.
+// В обычном браузере window.Telegram нет — просто пропускаем.
+let tgReady = false;
+function initTelegram() {
+  if (tgReady) return;
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) return;
+  tgReady = true;
+  try {
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor('#060b18');
+    tg.setBackgroundColor('#060b18');
+    if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+  } catch (e) { /* открыто вне Telegram — не страшно */ }
+}
+initTelegram();
+window.addEventListener('load', initTelegram);
+window.addEventListener('DOMContentLoaded', initTelegram);
+
+/* ================= утилиты ================= */
+const TAU = Math.PI * 2;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1e-9; return [v[0] / l, v[1] / l, v[2] / l]; };
+const easeOutBack = x => { x = clamp01(x); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+
+const MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace';
+const WORD = 'С Новым годом ';
+const GS = 0.5;                        // масштаб буферного слоя свечения
+const LOOP = 16.5, DISSOLVE_AT = 12.9;
+const TREE_T0 = 5.8, TREE_GROW = 2.35; // рост ёлки
+const STAR_T0 = 8.0, STAR_DUR = 0.55;  // появление звезды на макушке
+const YAW_SPEED = 0.42;                // скорость вращения ёлки
+const BASE_Y = -1.05;                  // нижняя точка (основание ствола) в мировых координатах
+
+/* ================= приветствие: «Бригада / Спасибо вам за 2026 год / С Новым годом» ================= */
+const FADE0 = 5.50, FADE1 = 6.35;
+const GLINES = [
+  { id: 'gl1', text: 'Бригада', start: 0.40, cps: 0.115, lag: 0.000 },
+  { id: 'gl2', text: 'Спасибо вам за 2026 год', start: 1.70, cps: 0.070, lag: 0.050 },
+  { id: 'gl3', text: 'С Новым годом', start: 3.70, cps: 0.092, lag: 0.100 },
+];
+const greetChars = [];
+for (const ln of GLINES) {
+  const el = document.getElementById(ln.id);
+  const parts = [];
+  for (const c of ln.text) {
+    const sp = document.createElement('span');
+    sp.className = c === ' ' ? 'ch sp' : 'ch';
+    sp.textContent = c === ' ' ? '\u00A0' : c;
+    el.appendChild(sp);
+    parts.push({ el: sp, c });
+  }
+  greetChars.push(parts);
+}
+const gornEl = document.getElementById('gorn');
+
+/* ================= исходник в окне кода =================
+   Тот же текст лежит рядом в файле elka.py (декоративный листинг). */
+const PY = [
+`import math`,
+`from elka_screen import Screen, grid, mix, ease, smooth, dot, rotate, project`,
+``,
+`WORD = "С Новым годом "`,
+`GREET = [("Бригада", 0.40, 0.115), ("Спасибо вам за 2026 год", 1.70, 0.070),`,
+`         ("С Новым годом", 3.70, 0.092)]            # строка, старт, шаг буквы (с)`,
+`TIERS, TURNS, GOLD_TURNS = 7, 4.8, 3.4             # ярусов хвои, витков гирлянды и бус`,
+`BALLS_PER = 4                                      # шаров на ярус (узорчатые, 4 вида)`,
+`GIFTS = [(0.72, 0.47, 0.36, 0.28, 0.23, (206, 38, 48), (255, 214, 128)),`,
+`         (2.45, 0.53, 0.30, 0.27, 0.20, (40, 98, 200), (238, 244, 255)),`,
+`         (4.05, 0.45, 0.34, 0.25, 0.18, (222, 176, 66), (196, 36, 46)),`,
+`         (5.35, 0.53, 0.24, 0.22, 0.15, (132, 66, 188), (255, 224, 150))]`,
+`BULBS = [(255, 198, 88), (255, 88, 96), (124, 220, 255), (132, 255, 152),`,
+`         (255, 134, 222), (192, 152, 255), (255, 142, 62)]`,
+`BALLS = [(214, 32, 40), (255, 190, 60), (48, 110, 235),`,
+`         (36, 190, 120), (196, 64, 196), (170, 220, 255)]`,
+`LIGHT = (-0.38, 0.62, 0.68)`,
+``,
+`def level(y):                                      # радиус конуса на высоте y`,
+`    return 0.74 * (1.00 - y) / 1.68`,
+``,
+`def tier_bounds(k):`,
+`    return 1.00 - k * 0.24 + (0.06 if k else 0.0), 0.76 - k * 0.24`,
+``,
+`def tier_pt(k, th, u):`,
+`    """Точка яруса: зубчатый конус от макушки (u=0) к краю (u=1)."""`,
+`    ya, yr = tier_bounds(k)`,
+`    rim = level(yr) * 1.15 + 0.025`,
+`    bump = math.cos(14 * th + k * 1.7)`,
+`    shape = 1 + 0.105 * u ** 1.5 * bump + 0.035 * u * math.cos(28 * th + k * 0.9)`,
+`    r = u ** 0.88 * rim * shape                 # пушистее у края`,
+`    y = ya - (ya - yr) * u - 0.045 * u * u * bump   # лапы слегка свисают`,
+`    return r * math.cos(th), y, r * math.sin(th)`,
+``,
+`def fir_color(n, th, u, k):`,
+`    ndl = max(0.0, dot(n, LIGHT))                   # свет сверху-слева-спереди`,
+`    ndv = max(0.0, n[1] * 0.16 + n[2] * 0.99)`,
+`    grain = 0.5 + 0.5 * math.sin(th * 53 + u * 31 + k * 4.1)`,
+`    needle = 0.5 + 0.5 * math.sin(th * 127 + u * 71 + k * 1.3)   # мелкая хвоя`,
+`    s = 0.11 + 0.58 * ndl + 0.24 * (1 - ndv) ** 2 + 0.08 * (grain - 0.5) + 0.07 * (needle - 0.5)`,
+`    s -= 0.16 * (1 - smooth(0.05, 0.40, u))         # тень под ярусом выше`,
+`    r, g, b = min(s, 1) * 250, min(s, 1) * 165, min(s, 1) * 108  # хвоя -> изумруд`,
+`    bump = math.cos(14 * th + k * 1.7)`,
+`    flake = 0.5 + 0.5 * math.sin(th * 37 + u * 23 + k * 2.3)`,
+`    flake2 = 0.5 + 0.5 * math.sin(th * 83 - u * 47 + k * 1.9)`,
+`    frost = smooth(0.55, 0.92, n[1]) * (0.24 + 0.64 * flake + 0.12 * flake2) * 0.44`,
+`    frost += smooth(0.86, 1.0, u) * max(0.0, bump) * 0.36  # снежок на лапах`,
+`    frost += smooth(0.95, 1.0, needle) * 0.10              # крупинки на хвое`,
+`    return mix(r, 228, min(frost, 0.78)), mix(g, 242, min(frost, 0.78)), mix(b, 255, min(frost, 0.78))`,
+``,
+`def trunk(screen, grow):`,
+`    for l in range(17):                             # ствол с корой и корнями`,
+`        f = l / 16`,
+`        y = mix(-1.06, -0.58, f)`,
+`        rad = mix(0.086, 0.054, f) + 0.058 * max(0.0, 0.20 - f) ** 2 / 0.04`,
+`        for q in range(26):`,
+`            th = q / 26 * math.tau`,
+`            x, z = rad * math.cos(th), rad * math.sin(th)`,
+`            p = (x * grow, -1.05 + (y + 1.05) * grow, z * grow)`,
+`            screen.put(*project(p), bark(th, l, ridge=True), pid=7)`,
+``,
+`def garland(screen, t, grow):`,
+`    for k in range(TIERS):                          # спиральная гирлянда по ярусам`,
+`        for j in range(8):`,
+`            b = k * 8 + j`,
+`            u = 0.24 + 0.70 * (j + 0.5) / 8`,
+`            th = (b + 0.5) / (TIERS * 8) * TURNS * math.tau + 0.4`,
+`            x, y, z = tier_pt(k, th, u)`,
+`            r = math.hypot(x, z) + 0.058`,
+`            pos = (r * math.cos(th) * grow, y * grow, r * math.sin(th) * grow)`,
+`            tw = 0.55 + 0.45 * math.sin(t * 3.1 + b * 2.17)`,
+`            tw += 0.35 * math.sin(t * 1.7 + b * 1.3) ** 8   # редкие вспышки`,
+`            glow_ball(screen, pos, 0.062, BULBS[b % 7], tw)  # цвет + мерцание`,
+``,
+`def beads(screen, grow):`,
+`    for k in range(TIERS):                          # бусы: золото вперемешку с жемчугом`,
+`        for j in range(13):`,
+`            b = k * 13 + j`,
+`            u = 0.14 + 0.80 * (j + 0.5) / 13`,
+`            th = (b + 0.5) / (TIERS * 13) * GOLD_TURNS * math.tau + 1.85`,
+`            x, y, z = tier_pt(k, th, u)`,
+`            r = math.hypot(x, z) + 0.052`,
+`            pos = (r * math.cos(th) * grow, (y - 0.018) * grow, r * math.sin(th) * grow)`,
+`            small_ball(screen, pos, 0.03, pearl=(b % 7 == 3), pid=11)`,
+``,
+`def ornaments(screen, t, grow):`,
+`    for k in range(TIERS):                          # по четыре шара на ярус, с узорами`,
+`        for j in range(BALLS_PER):`,
+`            idx = k * BALLS_PER + j`,
+`            u = 0.58 + 0.12 * j + 0.03 * math.sin(idx * 2.1)`,
+`            th = k * 2.39996 + j * 1.5708 + 0.7`,
+`            x, y, z = tier_pt(k, th, u)`,
+`            r = math.hypot(x, z) + 0.055`,
+`            pos = (r * math.cos(th) * grow, (y - 0.045) * grow, r * math.sin(th) * grow)`,
+`            rad = 0.072 + 0.030 * (0.5 + 0.5 * math.sin(idx * 1.31 + 0.6))`,
+`            pat = idx % 4                           # глянец / полоски / лента / блёстки`,
+`            glass_ball(screen, pos, rad * grow, BALLS[idx % 6], spec=0.95, pat=pat)`,
+`            gold_cap(screen, pos, rad, grow)        # колпачок крепления`,
+``,
+`def star(screen, t, grow):`,
+`    pop = ease_out_back((t - 8.0) / 0.55)           # верхушка выпрыгивает с бликом`,
+`    if pop <= 0.01:`,
+`        return`,
+`    for layer, (scale, zoff) in enumerate(((1.0, 0.032), (0.60, 0.077))):`,
+`        for face in (-1, 1):`,
+`            for half in range(10):                  # 10 половин лучей звезды`,
+`                a0 = math.pi / 2 + half * math.pi / 5`,
+`                ra, rb = (0.27, 0.112) if half % 2 == 0 else (0.112, 0.27)`,
+`                for i in range(7):`,
+`                    for j in range(7):`,
+`                        ang = a0 + (j / 6) * math.pi / 5`,
+`                        rad = (i / 6) * mix(ra, rb, j / 6) * scale * pop`,
+`                        p = (rad * math.cos(ang) * grow, (1.19 + rad * math.sin(ang)) * grow,`,
+`                             face * zoff * pop)`,
+`                        edge = -0.11 if j in (0, 6) else 0.0    # тёмная фаска`,
+`                        if layer == 0:`,
+`                            shade = 0.78 - 0.32 * i / 6 + edge + 0.07 * (half % 2)`,
+`                        else:`,
+`                            shade = 0.98 - 0.22 * i / 6         # яркая середина`,
+`                        shade += 0.05 * math.sin(t * 5.2 + half * 1.7 + face)`,
+`                        screen.put(*project(p, yaw=t * 0.42), star_gold(shade), pid=10)`,
+``,
+`def gifts(screen, t, grow):`,
+`    for gi, (ang, r0, w, d, h, col, rib) in enumerate(GIFTS):  # подарки под ёлкой`,
+`        cx, cz = r0 * math.cos(ang), r0 * math.sin(ang)`,
+`        sc = 0.35 + 0.65 * min(1.0, max(0.0, grow * 1.9 - 0.55))`,
+`        y0, rw = -0.996, max(0.024, 0.165 * min(w, d))`,
+`        for ff in range(5):                         # перед, зад, бока и крышка`,
+`            for i in range(11):`,
+`                for j in range(8):`,
+`                    p, nrm, is_rib = box_pt(ff, i / 10, j / 7, w, d, h, rw, ang)`,
+`                    wp = (cx + p[0] * sc, y0 + p[1] * sc, cz + p[2] * sc)`,
+`                    lit = max(0.0, dot(nrm, LIGHT))`,
+`                    shade = 0.16 + 0.72 * lit + 0.16 * (j / 7 if ff < 4 else 0.6)`,
+`                    rgb = ribbon_tone(rib, lit + 0.30) if is_rib else paper_tone(col, shade)`,
+`                    screen.put(*project(wp, yaw=t * 0.42), rgb, pid=12)`,
+`        for lobe in (-1, 0, 1):                     # бант: два ушка и узелок`,
+`            bow_loop(screen, cx, cz, y0 + (h + 0.026) * sc, lobe, rib, sc, t * 0.42)`,
+``,
+`def snow_mound(screen, t, grow):`,
+`    for i in range(10):                             # сугроб у основания ёлки`,
+`        rr = 0.82 * (i / 9) ** 0.92`,
+`        dome = 1 - (rr / 0.82) ** 2`,
+`        for q in range(40):`,
+`            th = q / 40 * math.tau + i * 0.07`,
+`            x, z = rr * math.cos(th), rr * math.sin(th)`,
+`            y = -1.055 + 0.064 * dome + 0.012 * dome * math.sin(3 * th + 0.6)`,
+`            spark = max(0.0, math.sin(61 * th + 47 * rr)) ** 14`,
+`            p = (x * grow, -1.05 + (y + 1.05) * grow, z * grow)`,
+`            screen.put(*project(p, yaw=t * 0.42), snow_tone(th, rr, spark, dome), pid=13)`,
+``,
+`def render(screen, t):`,
+`    raw = (t - 5.8) / 2.35                          # ёлка растёт снизу вверх по ярусам`,
+`    grow, zbuf = ease(raw), {}`,
+`    for k in range(TIERS):`,
+`        gate = raw * 1.45 - (TIERS - 1 - k) * 0.075 # нижние ярусы раскрываются первыми`,
+`        if gate <= 0:`,
+`            continue`,
+`        ya, yr = tier_bounds(k)`,
+`        for a in range(29):`,
+`            u = 0.07 + 0.93 * a / 28`,
+`            for q in range(120):`,
+`                th = q / 120 * math.tau`,
+`                x, y, z = tier_pt(k, th, u)`,
+`                p = (x * grow, -1.05 + (y + 1.05) * grow, z * grow)`,
+`                sx, sy, depth = project(p, yaw=t * 0.42)`,
+`                if depth < zbuf.get((sx, sy), math.inf):`,
+`                    zbuf[(sx, sy)] = depth`,
+`                    ch = WORD[(sx + sy * 3) % len(WORD)]`,
+`                    col = fir_color(tier_normal(k, th, u), th, u, k)`,
+`                    screen.put(sx, sy, ch, col, pid=k)`,
+`    trunk(screen, grow)`,
+`    garland(screen, t, grow)`,
+`    beads(screen, grow)`,
+`    ornaments(screen, t, grow)`,
+`    gifts(screen, t, grow)`,
+`    snow_mound(screen, t, grow)`,
+`    star(screen, t, grow)`,
+`    for flake in snow(64, t):                       # снег идёт поверх всего`,
+`        screen.speck(flake.x, flake.y, flake.size, flake.alpha)`,
+`    screen.glow(radius=6, strength=0.62)`,
+``,
+`def dissolve(screen, t):`,
+`    for p in screen.particles():`,
+`        p.vy -= 44 * dt                             # частицы кружатся вверх, как снег`,
+`        p.x += p.vx * dt + math.sin(t * 1.4 + p.phase) * 26 * dt`,
+`        p.y += p.vy * dt`,
+`        p.fade(1.6)`,
+``,
+`def main():`,
+`    screen = Screen(title="С Новым годом")`,
+`    while screen.open:`,
+`        t = screen.time % 16.5`,
+`        if t < 6.4:`,
+`            greet(screen, t, GREET)                 # «Бригада…» проявляется по буквам и тает`,
+`        if 5.8 <= t < 12.9:`,
+`            render(screen, t)                       # из букв вырастает ёлка`,
+`        elif t >= 12.9:`,
+`            dissolve(screen, t)`,
+`        screen.flip(fps=60)`,
+``,
+`if __name__ == "__main__":`,
+`    main()`,
+];
+
+const KW = new Set(['def', 'return', 'for', 'in', 'if', 'else', 'elif', 'while', 'import', 'from', 'as', 'and', 'or', 'not', 'lambda', 'class', 'with', 'pass', 'None', 'True', 'False', 'enumerate', 'range']);
+const esc = c => c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c;
+function hl(src) {
+  let out = '', i = 0;
+  while (i < src.length) {
+    const rest = src.slice(i);
+    let m;
+    if ((m = /^#.*/.exec(rest))) { out += `<span class="c">${esc(m[0])}</span>`; break; }
+    if ((m = /^"(?:[^"\\]|\\.)*"/.exec(rest))) { out += `<span class="s">${esc(m[0])}</span>`; i += m[0].length; continue; }
+    if ((m = /^\d+\.?\d*/.exec(rest))) { out += `<span class="n">${m[0]}</span>`; i += m[0].length; continue; }
+    if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))) {
+      const w = m[0], after = rest[w.length];
+      let cls = '';
+      if (KW.has(w)) cls = 'k';
+      else if (/^[A-Z][A-Z0-9_]+$/.test(w)) cls = 'cn';
+      else if (after === '(') cls = 'fn';
+      out += cls ? `<span class="${cls}">${w}</span>` : w;
+      i += w.length; continue;
+    }
+    const ch = src[i];
+    out += (ch === ' ' || ch === '\t') ? ch : `<span class="o">${esc(ch)}</span>`;
+    i++;
+  }
+  return out || '&nbsp;';
+}
+/* ================= DOM ================= */
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const glowCv = document.createElement('canvas');
+const gctx = glowCv.getContext('2d');
+const greetEl = document.getElementById('greet');
+const codeEl = document.getElementById('code');
+const codeBody = document.getElementById('code-body');
+const rowsEl = document.getElementById('code-rows');
+rowsEl.innerHTML = PY.map((line, i) => `<div class="row"><span class="ln">${i + 1}</span>${hl(line)}</div>`).join('');
+
+/* ================= палитры ================= */
+function makeLUT(stops, n = 64) {
+  const r = new Float32Array(n), g = new Float32Array(n), b = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    let a = stops[0], c = stops[stops.length - 1];
+    for (let j = 0; j < stops.length - 1; j++) {
+      if (t >= stops[j][0] && t <= stops[j + 1][0]) { a = stops[j]; c = stops[j + 1]; break; }
+    }
+    const k = (t - a[0]) / Math.max(1e-6, c[0] - a[0]);
+    r[i] = mix(a[1], c[1], k); g[i] = mix(a[2], c[2], k); b[i] = mix(a[3], c[3], k);
+  }
+  return { r, g, b };
+}
+// хвоя: от тёмной сине-зелёной в тени к изумруду и светлой мяте на свету
+const LUT_FIR = makeLUT([
+  [0.00, 4, 16, 20], [0.14, 7, 36, 30], [0.28, 12, 62, 40], [0.42, 20, 94, 50],
+  [0.56, 32, 130, 62], [0.70, 54, 170, 78], [0.82, 96, 202, 98], [0.92, 160, 228, 138], [1.00, 226, 247, 192],
+]);
+// кора ствола
+const LUT_BARK = makeLUT([
+  [0.00, 18, 10, 12], [0.35, 46, 26, 22], [0.65, 90, 54, 34], [0.85, 140, 90, 54], [1.00, 204, 158, 106],
+]);
+// золото звезды и ёлочных шаров
+const LUT_STAR = makeLUT([
+  [0.00, 92, 40, 6], [0.22, 162, 84, 14], [0.42, 226, 144, 30], [0.60, 255, 190, 64],
+  [0.76, 255, 222, 120], [0.90, 255, 242, 184], [1.00, 255, 252, 232],
+]);
+// снежный сугроб у основания
+const LUT_SNOW = makeLUT([
+  [0.00, 14, 24, 50], [0.30, 40, 62, 104], [0.55, 88, 124, 172],
+  [0.78, 162, 190, 224], [0.92, 216, 232, 246], [1.00, 248, 252, 255],
+]);
+
+/* ================= геометрия ёлки ================= */
+const TCE = Math.cos(0.16), TSE = Math.sin(0.16);       // камера чуть сверху
+const LIGHT = norm3([-0.38, 0.62, 0.68]);               // свет в системе камеры: сверху-слева-спереди
+const EPS_Z = 0.010;
+const NT = 7, TY = 1.0, TDY = 0.24, TOV = 0.06;         // семь пушистых ярусов
+const YBOT = -0.68, RMAX = 0.74;
+const YA = [], YR = [], RIM = [];
+const levelAt = y => RMAX * (TY - y) / (TY - YBOT);
+for (let k = 0; k < NT; k++) {
+  const ya = TY - k * TDY + (k > 0 ? TOV : 0);
+  const yr = TY - TDY - k * TDY;
+  YA.push(ya); YR.push(yr); RIM.push(levelAt(yr) * 1.15 + 0.025);
+}
+const STAR_Y = 1.19, STAR_RO = 0.27, STAR_RI = 0.112, STAR_SZ = 0.032;
+const BULB_COLS = [[255, 198, 88], [255, 88, 96], [124, 220, 255], [132, 255, 152], [255, 134, 222], [192, 152, 255], [255, 142, 62]];
+const BALL_COLS = [[214, 32, 40], [255, 190, 60], [48, 110, 235], [36, 190, 120], [196, 64, 196], [170, 220, 255]];
+const HX = norm3([LIGHT[0], LIGHT[1] + TSE, LIGHT[2] + TCE]);   // полувектор для блика шаров
+// номера частей (pid): 0..NT-1 — ярусы хвои, дальше по списку
+const PID_TRUNK = NT, PID_LIGHTS = NT + 1, PID_BALLS = NT + 2, PID_STAR = NT + 3,
+      PID_GOLD = NT + 4, PID_GIFT = NT + 5, PID_SNOW = NT + 6;
+// подарки под ёлкой: угол вокруг ствола, радиус, размеры, поворот, цвет бумаги и ленты
+const GIFTS = [
+  { ang: 0.72, r: 0.47, w: 0.36, d: 0.28, h: 0.23, yaw: 0.35, col: [206, 38, 48], rib: [255, 214, 128] },
+  { ang: 2.45, r: 0.53, w: 0.30, d: 0.27, h: 0.20, yaw: -0.40, col: [40, 98, 200], rib: [238, 244, 255] },
+  { ang: 4.05, r: 0.45, w: 0.34, d: 0.25, h: 0.18, yaw: 0.22, col: [222, 176, 66], rib: [196, 36, 46] },
+  { ang: 5.35, r: 0.53, w: 0.24, d: 0.22, h: 0.15, yaw: -0.25, col: [132, 66, 188], rib: [255, 224, 150] },
+];
+const SNOW_Y = -1.055, SNOW_H = 0.064, SNOW_R = 0.82;
+
+/* ================= состояние сцены ================= */
+let W = 0, H = 0, DPR = 1;
+let depthMin = 0, depthSpan = 1;
+let cols = 0, rowsN = 0, cellW = 0, cellH = 0, gx = 0, gy = 0, fontPx = 0;
+let cx = 0, cy = 0, roseR = 0, S = 0, Sy = 0, cCol = 0, cRow = 0;
+let zbuf = null, pickD = null, shArr = null, pidArr = null, rgbArr = null;
+let cw = 0, ch = 0, dprX = 1, dprY = 1, gw = 0, gh = 0, gCellK = 1;
+let bgBuf = null, frameBuf = null, frameImg = null, glowBuf = null, glowImg = null;
+let rowH = 14, visRows = 8, maxTop = 40;
+let canFilter = typeof ctx.filter === 'string';
+
+/* ================= рендер ёлки в z-буфер и буфер ячеек =================
+   Каждый сэмпл поверхности попадает в клетку сетки: там храним глубину,
+   «оценку света» s, номер части pid и готовый цвет rgb. */
+function renderTree(t, yaw) {
+  zbuf.fill(Infinity);
+  pickD.fill(9);
+  const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+  const cL = cols, rN = rowsN, cC = cCol, cR = cRow, sX = S, sY = Sy;
+  const ce = TCE, se = TSE;
+  const lx = LIGHT[0], ly = LIGHT[1], lz = LIGHT[2];
+  const hx = HX[0], hy = HX[1], hz = HX[2];
+  const gRaw = clamp01((t - TREE_T0) / TREE_GROW);
+  const gv = ease(gRaw);
+  treeGrowE = gv;
+
+  function emit(px, py, pz, sc, pid, r, g, b) {
+    const x1 = px * cyaw + pz * syaw;
+    const z1 = -px * syaw + pz * cyaw;
+    const up = py * ce - z1 * se;
+    const depth = -py * se - z1 * ce;
+    const fx = cC + x1 * sX + 0.5, fy = cR - up * sY + 0.5;
+    const xi = fx | 0, yi = fy | 0;
+    if (xi < 0 || yi < 0 || xi >= cL || yi >= rN) return;
+    const idx = yi * cL + xi;
+    const cur = zbuf[idx];
+    if (depth > cur + EPS_Z) return;
+    const ddx = fx - xi - 0.5, ddy = fy - yi - 0.5;
+    const d2 = ddx * ddx + ddy * ddy;
+    const win = depth < cur - EPS_Z;
+    if (!win && d2 >= pickD[idx]) return;
+    if (win || depth < cur) zbuf[idx] = depth;
+    pickD[idx] = d2; shArr[idx] = sc; pidArr[idx] = pid;
+    rgbArr[idx] = ((r > 255 ? 255 : r < 0 ? 0 : r | 0) << 16) | ((g > 255 ? 255 : g < 0 ? 0 : g | 0) << 8) | (b > 255 ? 255 : b < 0 ? 0 : b | 0);
+  }
+
+  /* ---------- ярусы хвои: зубчатые конусы, растут снизу вверх ---------- */
+  if (gRaw > 0.001) {
+    const NUT = 28, NTT = 120;
+    for (let k = 0; k < NT; k++) {
+      const gT = clamp01(gRaw * 1.45 - (NT - 1 - k) * 0.075);
+      if (gT <= 0.001) continue;
+      const ya = YA[k], yr = YR[k], d = ya - yr;
+      const rimG = RIM[k] * (0.55 + 0.45 * gT);
+      for (let a = 0; a <= NUT; a++) {
+        const u = 0.07 + 0.93 * a / NUT;
+        const u15 = Math.pow(u, 1.5), u2 = u * u;
+        for (let q = 0; q < NTT; q++) {
+          const th = q / NTT * TAU;
+          const p1 = 14 * th + k * 1.7, p2 = 28 * th + k * 0.9;
+          const cb1 = Math.cos(p1), sb1 = Math.sin(p1), cb2 = Math.cos(p2), sb2 = Math.sin(p2);
+          const S0 = 1 + 0.105 * u15 * cb1 + 0.035 * u * cb2;
+          const dS = -0.105 * u15 * 14 * sb1 - 0.035 * u * 28 * sb2;
+          const r0 = Math.pow(u, 0.88) * rimG * S0;
+          const yw = ya - d * u - 0.045 * u2 * cb1;
+          const c = Math.cos(th), s = Math.sin(th);
+          const A = rimG * S0, B = r0, C = u * rimG * dS, E = 0.045 * u2 * 14 * sb1;
+          const dd = d + 0.09 * u * cb1;
+          let nx = E * A * s + dd * (C * s + B * c);
+          let nz = dd * (B * s - C * c) - E * A * c;
+          let ny = u * A * A;
+          const nl = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-9);
+          nx *= nl; ny *= nl; nz *= nl;
+          const nx1 = nx * cyaw + nz * syaw, nz1 = -nx * syaw + nz * cyaw;
+          let ndl = nx1 * lx + ny * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+          let ndv = ny * se + nz1 * ce; if (ndv < 0) ndv = 0;
+          const rimL = (1 - ndv) * (1 - ndv);
+          const grain = 0.5 + 0.5 * Math.sin(th * 53.0 + u * 31.0 + k * 4.1);
+          const needle = 0.5 + 0.5 * Math.sin(th * 127.0 + u * 71.0 + k * 1.3); // мелкая хвоя
+          let sc = 0.11 + 0.58 * ndl + 0.24 * rimL + 0.08 * (grain - 0.5) + 0.07 * (needle - 0.5);
+          sc -= 0.16 * (1 - smooth(0.05, 0.40, u));   // тень под нависающим ярусом выше
+          sc = sc < 0 ? 0 : sc > 1 ? 1 : sc;
+          const ii = (sc * 63) | 0;
+          let cr = LUT_FIR.r[ii], cg = LUT_FIR.g[ii], cb = LUT_FIR.b[ii];
+          // снежок: на верхних (обращённых вверх) участках и на кончиках лап
+          const flake = 0.5 + 0.5 * Math.sin(th * 37.0 + u * 23.0 + k * 2.3);
+          const flake2 = 0.5 + 0.5 * Math.sin(th * 83.0 - u * 47.0 + k * 1.9);
+          let fr = smooth(0.55, 0.92, ny) * (0.24 + 0.64 * flake + 0.12 * flake2) * 0.44;
+          fr += smooth(0.86, 1.0, u) * (cb1 > 0 ? cb1 : 0) * 0.36;   // снежок на кончиках лап
+          fr += smooth(0.95, 1.0, needle) * 0.10;                    // редкие крупинки на хвое
+          fr = (fr > 0.78 ? 0.78 : fr) * (0.55 + 0.45 * gT);
+          cr = mix(cr, 228, fr); cg = mix(cg, 242, fr); cb = mix(cb, 255, fr);
+          emit(r0 * c * gv, BASE_Y + (yw - BASE_Y) * gv, r0 * s * gv, sc, k, cr, cg, cb);
+        }
+      }
+    }
+  }
+
+  /* ---------- ствол ---------- */
+  if (gRaw > 0.01) {
+    const NTR = 16, NTC = 26;
+    for (let l = 0; l <= NTR; l++) {
+      const f = l / NTR;
+      const yw = mix(-1.06, -0.58, f);
+      const flare = Math.max(0, 0.20 - f) / 0.20;            // корни расходятся у земли
+      const rad = mix(0.086, 0.054, f) + 0.058 * flare * flare;
+      for (let q = 0; q < NTC; q++) {
+        const th = q / NTC * TAU, c = Math.cos(th), s = Math.sin(th);
+        const nx1 = c * cyaw + s * syaw, nz1 = -c * syaw + s * cyaw;
+        let ndl = nx1 * lx + 0.15 * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+        let ndv = nz1 * ce + 0.06; if (ndv < 0) ndv = 0;
+        const grain = 0.5 + 0.5 * Math.sin(th * 11.0 + l * 1.9 + 0.6 * Math.sin(l * 2.7 + th * 3.0));
+        const ridge = 0.5 + 0.5 * Math.sin(th * 5.0 + 0.8);  // продольные бороздки коры
+        const sc = clamp01(0.08 + 0.50 * ndl + 0.16 * grain + 0.10 * ridge + 0.10 * (1 - ndv));
+        const ii = (sc * 63) | 0;
+        emit(rad * c * gv, BASE_Y + (yw - BASE_Y) * gv, rad * s * gv, sc, PID_TRUNK, LUT_BARK.r[ii], LUT_BARK.g[ii], LUT_BARK.b[ii]);
+      }
+    }
+  }
+
+  /* ---------- гирлянда: спираль лампочек по ярусам ---------- */
+  if (gRaw > 0.2) {
+    const PER = 8, NB = NT * PER, NLAT = 5, NLON = 7;
+    for (let k = 0; k < NT; k++) {
+      const gT = clamp01(gRaw * 1.45 - (NT - 1 - k) * 0.075);
+      if (gT <= 0.05) continue;
+      const d = YA[k] - YR[k], rimG = RIM[k] * (0.55 + 0.45 * gT);
+      for (let j = 0; j < PER; j++) {
+        const b = k * PER + j;
+        const u = 0.24 + 0.70 * (j + 0.5) / PER;
+        const ang = (b + 0.5) / NB * 4.8 * TAU + 0.4;
+        const bump = Math.cos(14 * ang + k * 1.7);
+        const S0 = 1 + 0.105 * Math.pow(u, 1.5) * bump;
+        const rr = Math.pow(u, 0.88) * rimG * S0 + 0.058;
+        const yw = YA[k] - d * u - 0.045 * u * u * bump;
+        const ocx = rr * Math.cos(ang), ocz = rr * Math.sin(ang);
+        const col = BULB_COLS[b % BULB_COLS.length];
+        const rb = 0.062 + 0.008 * Math.sin(b * 1.9);
+        let tw = 0.55 + 0.45 * Math.sin(t * 3.1 + b * 2.17);
+        tw += 0.35 * Math.pow(Math.sin(t * 1.7 + b * 1.3), 8);
+        for (let i = 1; i <= NLAT; i++) {
+          const lat = -Math.PI / 2 + Math.PI * i / (NLAT + 1);
+          const cl = Math.cos(lat), sl = Math.sin(lat);
+          for (let q = 0; q < NLON; q++) {
+            const lon = q / NLON * TAU + 0.3;
+            const snx = cl * Math.cos(lon), sny = sl, snz = cl * Math.sin(lon);
+            const nx1 = snx * cyaw + snz * syaw, nz1 = -snx * syaw + snz * cyaw;
+            let ndl = nx1 * lx + sny * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+            let ndv = sny * se + nz1 * ce; if (ndv < 0) ndv = 0;
+            const hot = Math.pow(ndv * 0.72 + ndl * 0.42, 5);
+            const inten = (0.62 + 0.50 * tw) * (0.72 + 0.34 * ndl) + 0.10 * ndv;
+            let cr = col[0] * inten + 255 * hot * 0.60;
+            let cg = col[1] * inten + 240 * hot * 0.60;
+            let cb = col[2] * inten + 210 * hot * 0.60;
+            if (cr > 255) cr = 255; if (cg > 255) cg = 255; if (cb > 255) cb = 255;
+            const sc = clamp01(0.50 + 0.30 * ndl + 0.26 * ndv + 0.10 * tw);
+            const wx = ocx + snx * rb, wy = yw + sny * rb, wz = ocz + snz * rb;
+            emit(wx * gv, BASE_Y + (wy - BASE_Y) * gv, wz * gv, sc, PID_LIGHTS, cr, cg, cb);
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------- бусы: спираль золотых и жемчужных бусин ---------- */
+  if (gRaw > 0.2) {
+    const PERB = 13, NBE = NT * PERB, BLAT = 3, BLON = 6;
+    for (let k = 0; k < NT; k++) {
+      const gT = clamp01(gRaw * 1.45 - (NT - 1 - k) * 0.075);
+      if (gT <= 0.05) continue;
+      const d = YA[k] - YR[k], rimG = RIM[k] * (0.55 + 0.45 * gT);
+      for (let j = 0; j < PERB; j++) {
+        const b = k * PERB + j;
+        const u = 0.14 + 0.80 * (j + 0.5) / PERB;
+        const ang = (b + 0.5) / NBE * 3.4 * TAU + 1.85;
+        const bump = Math.cos(14 * ang + k * 1.7);
+        const S0 = 1 + 0.105 * Math.pow(u, 1.5) * bump;
+        const rr = Math.pow(u, 0.88) * rimG * S0 + 0.052;
+        const yw = YA[k] - d * u - 0.045 * u * u * bump - 0.018;
+        const ocx = rr * Math.cos(ang), ocz = rr * Math.sin(ang);
+        const rb = (0.026 + 0.007 * Math.sin(b * 2.3)) * (0.45 + 0.55 * gT);
+        const pearl = (b % 7 === 3);                       // жемчужины вперемешку с золотом
+        for (let i = 1; i <= BLAT; i++) {
+          const lat = -Math.PI / 2 + Math.PI * i / (BLAT + 1);
+          const cl = Math.cos(lat), sl = Math.sin(lat);
+          for (let q = 0; q < BLON; q++) {
+            const lon = q / BLON * TAU + b * 0.7;
+            const snx = cl * Math.cos(lon), sny = sl, snz = cl * Math.sin(lon);
+            const nx1 = snx * cyaw + snz * syaw, nz1 = -snx * syaw + snz * cyaw;
+            let ndl = nx1 * lx + sny * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+            let ndv = sny * se + nz1 * ce; if (ndv < 0) ndv = 0;
+            let ndh = nx1 * hx + sny * hy + nz1 * hz; if (ndh < 0) ndh = 0;
+            const spec = Math.pow(ndh, 12) * 0.75;
+            let cr, cg, cb;
+            if (pearl) {
+              const s = 0.34 + 0.60 * ndl + 0.22 * ndv;
+              cr = Math.min(255, 206 * s + 60 * spec + 36); cg = Math.min(255, 222 * s + 60 * spec + 40); cb = Math.min(255, 246 * s + 64 * spec + 52);
+            } else {
+              const sh = clamp01(0.28 + 0.54 * ndl + 0.18 * ndv + 0.55 * spec);
+              const ii = (sh * 63) | 0;
+              cr = Math.min(255, LUT_STAR.r[ii] + 255 * spec * 0.35); cg = Math.min(255, LUT_STAR.g[ii] + 240 * spec * 0.35); cb = Math.min(255, LUT_STAR.b[ii] + 200 * spec * 0.35);
+            }
+            const sc = clamp01(0.36 + 0.46 * ndl + 0.22 * ndv + 0.25 * spec + (pearl ? 0.08 : 0));
+            emit((ocx + snx * rb) * gv, BASE_Y + ((yw + sny * rb) - BASE_Y) * gv, (ocz + snz * rb) * gv, sc, PID_GOLD, cr, cg, cb);
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------- снежный сугроб у основания ---------- */
+  if (gRaw > 0.05) {
+    const NR = 9, NS = 46;
+    for (let i = 0; i <= NR; i++) {
+      const rr = SNOW_R * Math.pow(i / NR, 0.92);
+      const dome = 1 - (rr / SNOW_R) * (rr / SNOW_R);
+      for (let q = 0; q < NS; q++) {
+        const th = q / NS * TAU + i * 0.07;
+        const c = Math.cos(th), s = Math.sin(th);
+        const drift = 0.012 * Math.sin(th * 3 + 0.6) + 0.008 * Math.sin(th * 5 - 1.1);
+        const yw = SNOW_Y + SNOW_H * dome + drift * dome;
+        const slope = 2 * SNOW_H * rr / (SNOW_R * SNOW_R);
+        let nx = slope * c + 0.10 * Math.sin(th * 4 + 0.4), ny = 1, nz = slope * s + 0.10 * Math.sin(th * 4 + 2.6);
+        const nl = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz); nx *= nl; ny *= nl; nz *= nl;
+        const nx1 = nx * cyaw + nz * syaw, nz1 = -nx * syaw + nz * cyaw;
+        let ndl = nx1 * lx + ny * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+        let ndv = ny * se + nz1 * ce; if (ndv < 0) ndv = 0;
+        const spark = Math.pow(0.5 + 0.5 * Math.sin(th * 61 + rr * 47), 14) * 0.22;
+        let sc = 0.12 + 0.46 * ndl + 0.22 * (1 - ndv) * (1 - ndv) + spark;
+        sc -= 0.20 * smooth(0.22, 0.60, rr) * (1 - dome) * 0.5;  // синеватая тень под ветками
+        sc = clamp01(sc);
+        const ii = (sc * 63) | 0;
+        let cr = LUT_SNOW.r[ii], cg = LUT_SNOW.g[ii], cb = LUT_SNOW.b[ii];
+        if (spark > 0.09) { cr = Math.min(255, cr + 54); cg = Math.min(255, cg + 58); cb = Math.min(255, cb + 64); }
+        emit(rr * c * gv, BASE_Y + (yw - BASE_Y) * gv, rr * s * gv, sc, PID_SNOW, cr, cg, cb);
+      }
+    }
+  }
+
+  /* ---------- подарки под ёлкой: коробки с лентами и бантами ---------- */
+  if (gRaw > 0.30) {
+    const NU = 10, NV = 7;
+    for (let gi = 0; gi < GIFTS.length; gi++) {
+      const G = GIFTS[gi];
+      const a = G.yaw, ca = Math.cos(a), sa = Math.sin(a);
+      const cx0 = G.r * Math.cos(G.ang), cz0 = G.r * Math.sin(G.ang);
+      const y0 = -0.996, rw = Math.max(0.024, 0.165 * Math.min(G.w, G.d));
+      const gScale = 0.35 + 0.65 * clamp01(gRaw * 1.9 - 0.55);
+      const faces = [
+        { n: [0, 0, 1], w: G.w, h: G.h, lz: G.d * 0.5, kind: 0 },
+        { n: [0, 0, -1], w: G.w, h: G.h, lz: -G.d * 0.5, kind: 0 },
+        { n: [1, 0, 0], d: G.d, h: G.h, lx: G.w * 0.5, kind: 1 },
+        { n: [-1, 0, 0], d: G.d, h: G.h, lx: -G.w * 0.5, kind: 1 },
+        { n: [0, 1, 0], w: G.w, d: G.d, h: G.h, kind: 2 },
+      ];
+      for (let fi = 0; fi < faces.length; fi++) {
+        const F = faces[fi];
+        const nnx = F.n[0] * ca + F.n[2] * sa, nnz = -F.n[0] * sa + F.n[2] * ca;
+        const nx1 = nnx * cyaw + nnz * syaw, nz1 = -nnx * syaw + nnz * cyaw;
+        let ndl = nx1 * lx + F.n[1] * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+        let ndv = F.n[1] * se + nz1 * ce; if (ndv < 0) ndv = 0;
+        const rimL = (1 - ndv) * (1 - ndv);
+        let ndh = nx1 * hx + F.n[1] * hy + nz1 * hz; if (ndh < 0) ndh = 0;
+        const spec = Math.pow(ndh, 18) * 0.38;
+        for (let iu = 0; iu <= NU; iu++) {
+          const fu = iu / NU - 0.5;
+          for (let iv = 0; iv <= NV; iv++) {
+            const fv = iv / NV;
+            let lx_ = 0, ly_ = 0, lz_ = 0, isRib = false;
+            if (F.kind === 2) {
+              lx_ = fu * F.w; lz_ = (fv - 0.5) * F.d; ly_ = F.h;
+              isRib = Math.abs(lx_) < rw || Math.abs(lz_) < rw;
+            } else if (F.kind === 0) {
+              lx_ = fu * F.w; ly_ = fv * F.h; lz_ = F.lz;
+              isRib = Math.abs(lx_) < rw;
+            } else {
+              lz_ = fu * F.d; ly_ = fv * F.h; lx_ = F.lx;
+              isRib = Math.abs(lz_) < rw;
+            }
+            const wx = cx0 + (lx_ * ca + lz_ * sa) * gScale;
+            const wy = y0 + (F.kind === 2 ? G.h : ly_) * gScale;
+            const wz = cz0 + (-lx_ * sa + lz_ * ca) * gScale;
+            const ao = 0.72 + 0.28 * smooth(0, 0.45, fv);   // лёгкая тень у основания коробки
+            let cr, cg, cb, sc;
+            if (isRib) {
+              const s = 0.30 + 0.62 * ndl + 0.18 * rimL + spec * 2.2;
+              cr = Math.min(255, G.rib[0] * s + 70); cg = Math.min(255, G.rib[1] * s + 70); cb = Math.min(255, G.rib[2] * s + 64);
+              sc = clamp01(0.34 + 0.46 * ndl + 0.20 * ndv + 0.30 * spec);
+            } else {
+              const paper = 0.5 + 0.5 * Math.sin((lx_ * 90) + gi * 2.1) * Math.sin((ly_ * 80) + (lz_ * 60) + gi);
+              const s = (0.14 + 0.74 * ndl + 0.18 * rimL) * ao * (0.94 + 0.06 * paper);
+              cr = Math.min(255, G.col[0] * s + 255 * spec); cg = Math.min(255, G.col[1] * s + 250 * spec); cb = Math.min(255, G.col[2] * s + 235 * spec);
+              sc = clamp01(0.18 + 0.56 * ndl + 0.18 * ndv + 0.12 * paper);
+            }
+            emit(wx, wy, wz, sc, F.kind === 2 && isRib ? PID_GOLD : PID_GIFT, cr, cg, cb);
+          }
+        }
+      }
+      // бант на крышке: два ушка и узелок
+      for (let lobe = -1; lobe <= 1; lobe++) {
+        const ls = lobe === 0 ? 0.55 : 1;
+        const lox = lobe * 0.050, loy = G.h + 0.026, loz = 0;
+        for (let i = 1; i <= 3; i++) {
+          const lat = -Math.PI / 2 + Math.PI * i / 4;
+          const cl = Math.cos(lat), sl = Math.sin(lat);
+          for (let q = 0; q < 5; q++) {
+            const lon = q / 5 * TAU;
+            const snx = cl * Math.cos(lon), sny = sl, snz = cl * Math.sin(lon);
+            const lx_ = lox + snx * 0.036 * ls, ly_ = loy + sny * 0.024, lz_ = loz + snz * 0.030 * ls;
+            const wx = cx0 + (lx_ * ca + lz_ * sa);
+            const wy = y0 + ly_ * gScale * (lobe === 0 ? 0.55 : 1);
+            const wz = cz0 + (-lx_ * sa + lz_ * ca);
+            const bnx = snx * ca + snz * sa, bnz = -snx * sa + snz * ca;
+            const nx1 = bnx * cyaw + bnz * syaw, nz1 = -bnx * syaw + bnz * cyaw;
+            let ndl = nx1 * lx + sny * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+            let ndv = sny * se + nz1 * ce; if (ndv < 0) ndv = 0;
+            const spec = Math.pow(Math.max(0, nx1 * hx + sny * hy + nz1 * hz), 10) * 0.5;
+            const s = 0.34 + 0.62 * ndl + 0.18 * ndv;
+            const cr = Math.min(255, G.rib[0] * s + 255 * spec), cg = Math.min(255, G.rib[1] * s + 245 * spec), cb = Math.min(255, G.rib[2] * s + 220 * spec);
+            emit(wx, wy, wz, clamp01(0.34 + 0.46 * ndl + 0.22 * ndv + 0.25 * spec), PID_GOLD, cr, cg, cb);
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------- ёлочные шары: по четыре на ярус, с узорами ---------- */
+  if (gRaw > 0.28) {
+    const NLAT = 9, NLON = 11;
+    for (let k = 0; k < NT; k++) {
+      const gT = clamp01(gRaw * 1.45 - (NT - 1 - k) * 0.075);
+      if (gT <= 0.05) continue;
+      const d = YA[k] - YR[k], rimG = RIM[k] * (0.55 + 0.45 * gT);
+      for (let j = 0; j < 4; j++) {
+        const idxB = k * 4 + j;
+        const u = 0.58 + 0.12 * j + 0.03 * Math.sin(idxB * 2.1);
+        const ang = k * 2.39996 + j * 1.5708 + 0.7;
+        const bump = Math.cos(14 * ang + k * 1.7);
+        const ub = Math.min(1.02, u + 0.045 / d);      // шар свисает чуть ниже точки крепления
+        const S0 = 1 + 0.105 * Math.pow(ub, 1.5) * bump;
+        const rr = Math.pow(ub, 0.88) * rimG * S0 + 0.055;
+        const yw = YA[k] - d * u - 0.045 * u * u * bump - 0.045;
+        const ocx = rr * Math.cos(ang), ocz = rr * Math.sin(ang);
+        const col = BALL_COLS[idxB % BALL_COLS.length];
+        const pat = idxB % 4;                              // 0 глянец, 1 полоски, 2 лента, 3 блёстки
+        const rb = (0.072 + 0.030 * (0.5 + 0.5 * Math.sin(idxB * 1.31 + 0.6)) + 0.008 * Math.sin(idxB * 2.7)) * (0.35 + 0.65 * gT);
+        for (let i = 1; i <= NLAT; i++) {
+          const lat = -Math.PI / 2 + Math.PI * i / (NLAT + 1);
+          const cl = Math.cos(lat), sl = Math.sin(lat);
+          for (let q = 0; q < NLON; q++) {
+            const lon = q / NLON * TAU + 0.2;
+            const snx = cl * Math.cos(lon), sny = sl, snz = cl * Math.sin(lon);
+            const nx1 = snx * cyaw + snz * syaw, nz1 = -snx * syaw + snz * cyaw;
+            let ndl = nx1 * lx + sny * ly + nz1 * lz; if (ndl < 0) ndl = 0;
+            let ndv = sny * se + nz1 * ce; if (ndv < 0) ndv = 0;
+            const rimL = (1 - ndv) * (1 - ndv);
+            let ndh = nx1 * hx + sny * hy + nz1 * hz; if (ndh < 0) ndh = 0;
+            const spec = Math.pow(ndh, 28) * 0.95 + Math.pow(ndh, 7) * 0.16;
+            let ar = col[0], ag = col[1], ab = col[2];
+            let sb = 0.14 + 0.68 * ndl + 0.24 * rimL;
+            if (pat === 1 && Math.sin(sny * 9.5 + 0.6) > 0.68) {              // золотые полоски
+              ar = mix(ar, 255, 0.72); ag = mix(ag, 222, 0.72); ab = mix(ab, 130, 0.72);
+            } else if (pat === 2 && Math.sin(lon * 2 + lat * 3 + idxB) > 0.72) {  // морозная лента
+              ar = mix(ar, 240, 0.70); ag = mix(ag, 246, 0.70); ab = mix(ab, 255, 0.70);
+            } else if (pat === 3) {                                           // блёстки-стразы
+              const gl = 0.5 + 0.5 * Math.sin(lon * 19 + idxB) * Math.sin(lat * 17 + idxB * 2.3);
+              ar = mix(ar, 255, 0.34 * gl); ag = mix(ag, 255, 0.34 * gl); ab = mix(ab, 255, 0.34 * gl);
+              sb += 0.10 * gl;
+            }
+            let cr, cg, cb;
+            if (sb < 0.55) {
+              const w = sb / 0.55;
+              cr = mix(ar * 0.14, ar, w); cg = mix(ag * 0.14, ag, w); cb = mix(ab * 0.14, ab, w);
+            } else {
+              const w = Math.min(1, (sb - 0.55) / 0.52);
+              cr = mix(ar, mix(ar, 255, 0.58), w); cg = mix(ag, mix(ag, 255, 0.58), w); cb = mix(ab, mix(ab, 255, 0.58), w);
+            }
+            cr = Math.min(255, cr + 255 * spec); cg = Math.min(255, cg + 250 * spec); cb = Math.min(255, cb + 235 * spec);
+            const sc = clamp01(0.32 + 0.50 * ndl + 0.22 * ndv + 0.20 * spec);
+            const wx = ocx + snx * rb, wy = yw + sny * rb, wz = ocz + snz * rb;
+            emit(wx * gv, BASE_Y + (wy - BASE_Y) * gv, wz * gv, sc, PID_BALLS, cr, cg, cb);
+          }
+        }
+        // золотой колпачок крепления шара
+        for (let cq = 0; cq < 6; cq++) {
+          const ca2 = cq / 6 * TAU;
+          const capy = yw + rb * 1.01;
+          emit((ocx + Math.cos(ca2) * rb * 0.42) * gv, BASE_Y + (capy - BASE_Y) * gv, (ocz + Math.sin(ca2) * rb * 0.42) * gv, 0.86, PID_GOLD, 255, 214, 120);
+        }
+      }
+    }
+  }
+
+  /* ---------- звезда на макушке: гранёная основа и яркая внутренняя грань ---------- */
+  const ss = t >= STAR_T0 ? easeOutBack(clamp01((t - STAR_T0) / STAR_DUR)) : 0;
+  starPop = gv > 0.5 ? ss : 0;
+  if (ss > 0.01) {
+    const NR = 6, NJ = 6;
+    for (let layer = 0; layer < 2; layer++) {
+      const lscale = layer === 0 ? 1 : 0.60;
+      const zoff = layer === 0 ? STAR_SZ : STAR_SZ + 0.045;
+      for (let face = 0; face < 2; face++) {
+        const zf = face === 0 ? -zoff : zoff;
+        for (let half = 0; half < 10; half++) {
+          const a0 = Math.PI / 2 + half * Math.PI / 5;
+          const a1 = a0 + Math.PI / 5;
+          const ra = (half % 2 === 0 ? STAR_RO : STAR_RI) * lscale;
+          const rb = (half % 2 === 0 ? STAR_RI : STAR_RO) * lscale;
+          for (let i = 0; i <= NR; i++) {
+            const f = i / NR;
+            for (let j = 0; j <= NJ; j++) {
+              const g = j / NJ;
+              const ang = a0 + (a1 - a0) * g;
+              const rmax = (ra + (rb - ra) * g) * ss;
+              const rx = f * rmax * Math.cos(ang), ry = f * rmax * Math.sin(ang);
+              let shade;
+              if (layer === 0) {
+                const edge = (g < 0.16 || g > 0.84) ? -0.11 : 0;   // тёмная фаска по рёбрам лучей
+                shade = 0.78 - 0.32 * f + edge + 0.07 * (half % 2 ? 1 : -1) + 0.05 * Math.sin(t * 5.2 + half * 1.7 + face);
+              } else {
+                shade = 0.98 - 0.22 * f + 0.05 * Math.sin(t * 6.1 + half * 2.3 + face) + 0.03 * (half % 2);
+              }
+              shade = shade < 0 ? 0 : shade > 1 ? 1 : shade;
+              const ii = (shade * 63) | 0;
+              const pxw = rx * gv, pyw = BASE_Y + (STAR_Y + ry - BASE_Y) * gv, pzw = zf * ss * gv;
+              emit(pxw, pyw, pzw, shade, PID_STAR, LUT_STAR.r[ii], LUT_STAR.g[ii], LUT_STAR.b[ii]);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------- диапазон глубин для тонировки ---------- */
+  let dm = Infinity, dx = -Infinity;
+  for (let i = 0; i < zbuf.length; i++) { const z = zbuf[i]; if (z < dm) dm = z; if (z > dx) dx = z; }
+  depthMin = dm; depthSpan = Math.max(1e-6, dx - dm);
+}
+
+/* ================= глифы и пиксельный буфер =================
+   Ёлка рисуется не тысячами fillText, а штамповкой заранее
+   растеризованных масок букв прямо в Uint32-буфер кадра (ABGR). */
+const SH_RIM = 0.20, SH_OCC = 0.14, SH_BASE = 0.24, SH_GAIN = 1.9, SH_GAM = 1.45, SH_MIN = 0.085;
+let treeGrowE = 0, starPop = 0;         // заполняется в renderTree
+let glyphs = null, glyphW = 0, glyphH = 0;
+function buildGlyphs() {
+  const w = Math.max(3, Math.ceil(cellW * dprX)), h = Math.max(3, Math.ceil(cellH * dprY));
+  glyphW = w; glyphH = h;
+  glyphs = [];
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  for (let c = 0; c < WORD.length; c++) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.setTransform(dprX, 0, 0, dprY, 0, 0);
+    g.font = `700 ${fontPx.toFixed(2)}px ${MONO}`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff';
+    g.fillText(WORD[c], w / (2 * dprX), h / (2 * dprY) + 0.45);
+    const d = g.getImageData(0, 0, w, h).data;
+    const full = [], part = [], cov = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const a = d[(y * w + x) * 4 + 3];
+      if (a === 0) continue;
+      const q = (y << 8) | x;
+      if (a >= 250) full.push(q); else { part.push(q); cov.push(a); }
+    }
+    glyphs.push({ full: Int32Array.from(full), part: Int32Array.from(part), cov: Uint8Array.from(cov) });
+  }
+}
+
+// аддитивно добавить квадратик 2×2 в полу-размерный буфер свечения
+function addGlow(gl, GW, GH, x0, y0, r, g, b, alpha) {
+  const pr = r * alpha, pg = g * alpha, pb = b * alpha;
+  for (let yy = 0; yy < 2; yy++) {
+    const y = y0 + yy; if (y < 0 || y >= GH) continue;
+    const row = y * GW;
+    for (let xx = 0; xx < 2; xx++) {
+      const x = x0 + xx; if (x < 0 || x >= GW) continue;
+      const di = row + x, d = gl[di];
+      let nr = (d & 255) + pr, ng = ((d >> 8) & 255) + pg, nb = ((d >> 16) & 255) + pb;
+      if (nr > 255) nr = 255; if (ng > 255) ng = 255; if (nb > 255) nb = 255;
+      gl[di] = 0xff000000 | ((nb | 0) << 16) | ((ng | 0) << 8) | (nr | 0);
+    }
+  }
+}
+
+/* ================= отрисовка ёлки в пиксельный буфер =================
+   Ячейки с геометрией превращаются в буквы «С Новым годом», сложенные в ёлку. */
+function drawFlower(alpha) {
+  if (alpha <= 0.003) return;
+  const fast = alpha >= 0.995;
+  const fb = frameBuf, F = cw, CH = ch, gl = glowBuf, GW = gw, GH = gh;
+  const dcw = cellW * dprX, dch = cellH * dprY, dpx0 = gx * dprX, dpy0 = gy * dprY;
+  const hw = glyphW * 0.5, hh = glyphH * 0.5;
+  const nG = WORD.length;
+  for (let y = 0; y < rowsN; y++) {
+    const py = gy + y * cellH + 0.45;
+    const ty0 = Math.round(dpy0 + y * dch + 0.45 * dprY - hh);
+    const base = y * cols;
+    for (let x = 0; x < cols; x++) {
+      const idx = base + x;
+      if (zbuf[idx] === Infinity) continue;
+      const s = shArr[idx];
+      const dn = (zbuf[idx] - depthMin) / depthSpan;
+      const s2 = s * (1.04 - 0.24 * dn);
+      if (s2 < SH_MIN) continue;
+      const L0 = pidArr[idx], z0 = zbuf[idx];
+      let rimUp = 0, shadeN = 0;
+      for (let k = 0; k < 4; k++) {
+        const nx = x + (k === 0 ? -1 : k === 1 ? 1 : 0), ny = y + (k === 2 ? -1 : k === 3 ? 1 : 0);
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rowsN) continue;
+        const ni = ny * cols + nx;
+        if (zbuf[ni] === Infinity || pidArr[ni] === L0) continue;
+        if (zbuf[ni] > z0 + 0.008) rimUp = 1; else shadeN = 1;
+      }
+      let tt = ((s2 + rimUp * SH_RIM - shadeN * SH_OCC) - SH_BASE) * SH_GAIN;
+      tt = tt > 1 ? 1 : tt < 0 ? 0 : Math.pow(tt, SH_GAM);
+      const rgb = rgbArr[idx];
+      let cr = rgb >> 16, cg = (rgb >> 8) & 255, cb = rgb & 255;
+      const f = 1.06 - 0.26 * dn + rimUp * 0.05 - shadeN * 0.11;
+      cr *= f; cg *= f; cb *= f;
+      cr = cr > 255 ? 255 : cr < 0 ? 0 : cr | 0;
+      cg = cg > 255 ? 255 : cg < 0 ? 0 : cg | 0;
+      cb = cb > 255 ? 255 : cb < 0 ? 0 : cb | 0;
+      const tx0 = Math.round(dpx0 + x * dcw - hw);
+      if (tx0 < 0 || tx0 + glyphW > F || ty0 < 0 || ty0 + glyphH > CH) continue;
+      // штамповка глифа в буфер кадра
+      const gm = glyphs[(x + y * 3) % nG];
+      const full = gm.full, part = gm.part, cov = gm.cov;
+      const rowBase = ty0 * F + tx0;
+      if (fast) {
+        const col = 0xff000000 | (cb << 16) | (cg << 8) | cr;
+        for (let q = 0; q < full.length; q++) { const pp = full[q]; fb[rowBase + (pp >> 8) * F + (pp & 255)] = col; }
+        for (let q = 0; q < part.length; q++) {
+          const pp = part[q], a = cov[q], inv = 255 - a;
+          const di = rowBase + (pp >> 8) * F + (pp & 255), d = fb[di];
+          fb[di] = 0xff000000 | ((((cb * a + ((d >> 16) & 255) * inv) >> 8) << 16) | (((cg * a + ((d >> 8) & 255) * inv) >> 8) << 8) | ((cr * a + (d & 255) * inv) >> 8));
+        }
+      } else {
+        const ao = (alpha * 255) | 0, ain = 255 - ao, rp = cr * ao, gp = cg * ao, bp = cb * ao;
+        for (let q = 0; q < full.length; q++) {
+          const pp = full[q], di = rowBase + (pp >> 8) * F + (pp & 255), d = fb[di];
+          fb[di] = 0xff000000 | ((((bp + ((d >> 16) & 255) * ain) >> 8) << 16) | (((gp + ((d >> 8) & 255) * ain) >> 8) << 8) | ((rp + (d & 255) * ain) >> 8));
+        }
+        for (let q = 0; q < part.length; q++) {
+          const pp = part[q], a = (cov[q] * alpha) | 0, inv = 255 - a;
+          const di = rowBase + (pp >> 8) * F + (pp & 255), d = fb[di];
+          fb[di] = 0xff000000 | ((((cb * a + ((d >> 16) & 255) * inv) >> 8) << 16) | (((cg * a + ((d >> 8) & 255) * inv) >> 8) << 8) | ((cr * a + (d & 255) * inv) >> 8));
+        }
+      }
+      // вклад в свечение (у каждой части ёлки свой оттенок)
+      const px = gx + x * cellW;
+      const gx0 = (px * GS - 1) | 0, gy0 = (py * GS - 1) | 0;
+      if (L0 < NT) {                         // хвоя: мягкое изумрудное свечение
+        if (tt > 0.30) addGlow(gl, GW, GH, gx0, gy0, 44, 156, 112, alpha * gCellK * (0.08 + 0.30 * tt));
+      } else if (L0 === PID_STAR) {          // звезда
+        addGlow(gl, GW, GH, gx0, gy0, 255, 204, 96, alpha * gCellK * 1.15);
+      } else if (L0 === PID_LIGHTS) {        // лампочки гирлянды
+        addGlow(gl, GW, GH, gx0, gy0, Math.min(255, cr * 1.02 + 26), Math.min(255, cg * 1.02 + 22), Math.min(255, cb * 1.02 + 16), alpha * gCellK * 0.92);
+      } else if (L0 === PID_BALLS && tt > 0.25) {    // стеклянные шары
+        addGlow(gl, GW, GH, gx0, gy0, cr, cg, cb, alpha * gCellK * 0.40);
+      } else if (L0 === PID_GOLD && tt > 0.30) {     // бусы, колпачки шаров, банты подарков
+        addGlow(gl, GW, GH, gx0, gy0, 255, 208, 110, alpha * gCellK * 0.44);
+      } else if (L0 === PID_SNOW && tt > 0.45) {     // искрящийся сугроб
+        addGlow(gl, GW, GH, gx0, gy0, 180, 210, 255, alpha * gCellK * 0.16);
+      }
+    }
+  }
+}
+
+/* ================= частицы растворения ================= */
+let particles = [], dissInit = false;
+function spawnParticles() {
+  particles = [];
+  const U = Math.max(0.8, W / 360);
+  const topY = cy - (BASE_Y + (STAR_Y + STAR_RO - BASE_Y) * treeGrowE) * TCE * roseR;
+  const botY = cy - BASE_Y * TCE * roseR;
+  const span = Math.max(1, botY - topY);
+  for (let y = 0; y < rowsN; y++) {
+    for (let x = 0; x < cols; x++) {
+      const idx = y * cols + x;
+      if (zbuf[idx] === Infinity) continue;
+      const dn = (zbuf[idx] - depthMin) / depthSpan;
+      const s2 = shArr[idx] * (1.04 - 0.24 * dn);
+      if (s2 < 0.20) continue;
+      if (Math.random() < 0.50) continue;
+      const px = gx + x * cellW, py = gy + y * cellH;
+      const rgb = rgbArr[idx];
+      const c0 = rgb >> 16, c1 = (rgb >> 8) & 255, c2 = rgb & 255;
+      const j = Math.random();
+      const hN = clamp01((py - topY) / span);
+      particles.push({
+        x: px, y: py,
+        vx: (Math.random() - 0.35) * 26 * U, vy: -(4 + Math.random() * 12) * U,
+        phase: Math.random() * TAU,
+        delay: 0.06 + 0.42 * hN + Math.random() * 0.14,
+        life: 0.70 + Math.random() * 0.85,
+        size: (0.6 + Math.random() * 0.9) * Math.max(0.8, U),
+        rgb: [Math.min(255, (c0 + 10 + j * 18) | 0), Math.min(255, (c1 + 12 + j * 22) | 0), Math.min(255, (c2 + 14) | 0)],
+      });
+    }
+  }
+}
+function drawParticles(dt, t) {
+  if (!particles.length) return;
+  const U = Math.max(0.8, W / 360);
+  const fb = frameBuf, F = cw, CH = ch, gl = glowBuf, GW = gw, GH = gh;
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    const tt = t - DISSOLVE_AT - p.delay;
+    if (tt <= 0) continue;
+    const k = 1 - tt / p.life;
+    if (k <= 0) continue;
+    p.vy -= 44 * U * dt;
+    p.vx += Math.sin(p.phase * 1.7 + t * 2.1) * 14 * U * dt;
+    p.x += (p.vx + Math.sin(p.phase + t * 1.4) * 26 * U) * dt;
+    p.y += p.vy * dt;
+    const a = Math.pow(k, 1.3);
+    const s = Math.max(1, Math.round(p.size * dprX));
+    const x0 = Math.round(p.x * dprX - s * 0.5), y0 = Math.round(p.y * dprY - s * 0.5);
+    const ai = (a * 255) | 0, inv = 255 - ai, c = p.rgb;
+    const ra = c[0] * ai, ga = c[1] * ai, ba = c[2] * ai;
+    for (let yy = 0; yy < s; yy++) {
+      const py2 = y0 + yy; if (py2 < 0 || py2 >= CH) continue;
+      const row = py2 * F;
+      for (let xx = 0; xx < s; xx++) {
+        const px2 = x0 + xx; if (px2 < 0 || px2 >= F) continue;
+        const di = row + px2, d = fb[di];
+        fb[di] = 0xff000000 | ((((ba + ((d >> 16) & 255) * inv) >> 8) << 16) | (((ga + ((d >> 8) & 255) * inv) >> 8) << 8) | ((ra + (d & 255) * inv) >> 8));
+      }
+    }
+    addGlow(gl, GW, GH, (p.x * GS - 1) | 0, (p.y * GS - 1) | 0, Math.min(255, c[0] * 0.90), Math.min(255, c[1] * 0.85 + 10), Math.min(255, c[2] * 0.85 + 10), a * Math.sqrt(gCellK) * 0.9);
+  }
+}
+
+/* ================= «боке»-огоньки и звёздная пыль на фоне ================= */
+let specks = [], speckSprites = [];
+function buildSpecks() {
+  const makeSprite = (c0, c1, c2) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const s = cv.getContext('2d');
+    const g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, c0); g.addColorStop(0.35, c1); g.addColorStop(1, c2);
+    s.fillStyle = g; s.fillRect(0, 0, 64, 64);
+    return cv;
+  };
+  speckSprites = [
+    makeSprite('rgba(255,232,180,0.95)', 'rgba(255,180,90,0.42)', 'rgba(255,140,60,0)'),
+    makeSprite('rgba(214,238,255,0.95)', 'rgba(130,182,255,0.40)', 'rgba(90,130,235,0)'),
+    makeSprite('rgba(255,214,242,0.95)', 'rgba(220,132,222,0.40)', 'rgba(150,90,220,0)'),
+  ];
+  specks = [];
+  let seed = 2027;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 15; i++) {
+    specks.push({
+      x: 0.05 + rnd() * 0.9, y: 0.05 + rnd() * 0.62,
+      r: 5 + rnd() * 8, a: 0.18 + rnd() * 0.28,
+      ph: rnd() * TAU, sp: 0.3 + rnd() * 0.5, kind: i % 3,
+    });
+  }
+  // мелкая мерцающая «звёздная пыль» на фоне
+  for (let i = 0; i < 28; i++) {
+    specks.push({
+      x: 0.03 + rnd() * 0.94, y: 0.03 + rnd() * 0.68,
+      r: 1.0 + rnd() * 2.0, a: 0.28 + rnd() * 0.42,
+      ph: rnd() * TAU, sp: 0.8 + rnd() * 1.3, kind: i % 3,
+    });
+  }
+}
+function drawSpecks(now) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < specks.length; i++) {
+    const s = specks[i];
+    const x = (s.x + Math.sin(now * 0.09 + s.ph) * 0.018) * W;
+    const y = (s.y + Math.cos(now * 0.07 + s.ph * 1.7) * 0.014) * H;
+    ctx.globalAlpha = s.a * (0.6 + 0.4 * Math.sin(now * s.sp + s.ph));
+    const d = s.r * 4.2;
+    ctx.drawImage(speckSprites[s.kind], x - d * 0.5, y - d * 0.5, d, d);
+  }
+  ctx.restore();
+}
+
+/* ================= снегопад ================= */
+let snowSprite = null, flakes = [];
+function buildSnow() {
+  snowSprite = document.createElement('canvas');
+  snowSprite.width = snowSprite.height = 32;
+  const s = snowSprite.getContext('2d');
+  const g = s.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.42, 'rgba(228,240,255,0.62)');
+  g.addColorStop(1, 'rgba(200,220,255,0)');
+  s.fillStyle = g; s.fillRect(0, 0, 32, 32);
+  let seed = 777;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  flakes = [];
+  for (let i = 0; i < 64; i++) {
+    flakes.push({
+      x: rnd(), y: rnd(), sp: 0.030 + rnd() * 0.060,
+      r: 0.9 + rnd() * 2.1, a: 0.42 + rnd() * 0.48,
+      wob: 0.6 + rnd() * 1.5, amp: 0.006 + rnd() * 0.016,
+      ph: rnd() * TAU, big: i < 6,
+    });
+  }
+}
+function drawSnow(now, alpha) {
+  if (!snowSprite || alpha <= 0.01) return;
+  const U = Math.max(0.72, Math.min(1.3, W / 420));
+  ctx.save();
+  for (let i = 0; i < flakes.length; i++) {
+    const f = flakes[i];
+    const yy = ((f.y + now * f.sp) % 1.08) - 0.04;
+    const xx = f.x + Math.sin(now * f.wob + f.ph) * f.amp + 0.04 * Math.sin(now * 0.23 + f.ph);
+    const d = (f.big ? 4.2 + f.r * 5.5 : f.r * 3.6 + 2) * U;
+    ctx.globalAlpha = f.a * alpha * (0.82 + 0.18 * Math.sin(now * 1.7 + f.ph));
+    ctx.drawImage(snowSprite, xx * W - d * 0.5, yy * H - d * 0.5, d, d);
+  }
+  ctx.restore();
+}
+
+/* ================= золотые и ледяные искорки вокруг ёлки ================= */
+let moteSprites = [], motes = [];
+function buildMotes() {
+  const makeSprite = (c0, c1, c2) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 32;
+    const s = cv.getContext('2d');
+    const g = s.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, c0); g.addColorStop(0.28, c1); g.addColorStop(1, c2);
+    s.fillStyle = g; s.fillRect(0, 0, 32, 32);
+    return cv;
+  };
+  moteSprites = [
+    makeSprite('rgba(255,247,218,1)', 'rgba(255,206,112,0.78)', 'rgba(255,150,70,0)'),
+    makeSprite('rgba(238,248,255,1)', 'rgba(152,208,255,0.72)', 'rgba(90,140,240,0)'),
+  ];
+  let seed = 5151;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  motes = [];
+  for (let i = 0; i < 26; i++) {
+    motes.push({
+      ang: rnd() * TAU, rad: 0.35 + rnd() * 0.65,
+      sp: 0.14 + rnd() * 0.16, off: rnd(), wob: 0.5 + rnd() * 1.1,
+      ph: rnd() * TAU, size: 0.7 + rnd() * 1.2, kind: i % 3 === 0 ? 1 : 0,
+    });
+  }
+}
+function drawMotes(t, alpha) {
+  const gv = ease(clamp01((t - TREE_T0) / TREE_GROW));
+  const vis = smooth(0.15, 0.85, gv) * alpha;
+  if (vis <= 0.02) return;
+  const age = t - TREE_T0;
+  const U = Math.max(0.72, Math.min(1.25, W / 420));
+  const y0 = cy + 1.0 * TCE * roseR, y1 = cy - 1.25 * gv * TCE * roseR;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < motes.length; i++) {
+    const p = motes[i];
+    const cyc = (age * p.sp * 0.8 + p.off) % 1;
+    const fade = Math.sin(Math.PI * cyc);
+    if (fade <= 0.01) continue;
+    const y = mix(y0, y1, cyc);
+    const rr = roseR * p.rad * (0.42 + 0.58 * (1 - cyc));
+    const x = cx + Math.cos(p.ang + cyc * 1.3 + Math.sin(age * 0.4 + i) * 0.25) * rr + Math.sin(age * p.wob + p.ph) * roseR * 0.03;
+    const tw = 0.6 + 0.4 * Math.sin(t * (3.0 + p.wob * 2) + p.ph * 2.3);
+    ctx.globalAlpha = Math.min(1, vis * Math.pow(fade, 0.8) * tw * 0.75);
+    const d = p.size * U * (4.6 + 3.2 * fade);
+    ctx.drawImage(moteSprites[p.kind], x - d * 0.5, y - d * 0.5, d, d);
+  }
+  ctx.restore();
+}
+
+/* ================= свечение: ореол ёлки и звезда на макушке ================= */
+function compositeGlow(bloom, treeAlpha) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const k = Math.max(0.6, roseR / 100);
+  const a = 0.35 + 0.65 * treeAlpha;
+  if (canFilter) {
+    ctx.filter = `blur(${(9 * k).toFixed(1)}px)`;
+    ctx.globalAlpha = (0.42 + 0.34 * bloom) * a;
+    ctx.drawImage(glowCv, 0, 0, glowCv.width, glowCv.height, 0, 0, W, H);
+    ctx.filter = `blur(${(26 * k).toFixed(1)}px)`;
+    ctx.globalAlpha = (0.14 + 0.18 * bloom) * a;
+    ctx.drawImage(glowCv, 0, 0, glowCv.width, glowCv.height, 0, 0, W, H);
+  } else {
+    ctx.globalAlpha = 0.38 * a;
+    ctx.drawImage(glowCv, 0, 0, glowCv.width, glowCv.height, 0, 0, W, H);
+  }
+  ctx.restore();
+}
+let sparkSprite = null;
+function buildSpark() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 96;
+  const s = cv.getContext('2d');
+  const g = s.createRadialGradient(48, 48, 0, 48, 48, 48);
+  g.addColorStop(0, 'rgba(255,252,236,0.95)');
+  g.addColorStop(0.20, 'rgba(255,222,136,0.58)');
+  g.addColorStop(0.52, 'rgba(255,178,78,0.16)');
+  g.addColorStop(1, 'rgba(255,150,50,0)');
+  s.fillStyle = g; s.fillRect(0, 0, 96, 96);
+  const ray = (len, wid, ang) => {
+    s.save(); s.translate(48, 48); s.rotate(ang);
+    const rg = s.createLinearGradient(-len, 0, len, 0);
+    rg.addColorStop(0, 'rgba(255,220,150,0)');
+    rg.addColorStop(0.5, 'rgba(255,246,214,0.92)');
+    rg.addColorStop(1, 'rgba(255,220,150,0)');
+    s.fillStyle = rg;
+    s.beginPath(); s.ellipse(0, 0, len, wid, 0, 0, TAU); s.fill();
+    s.restore();
+  };
+  s.globalCompositeOperation = 'lighter';
+  ray(46, 1.9, 0); ray(46, 1.9, Math.PI / 2); ray(27, 1.15, Math.PI / 4); ray(27, 1.15, -Math.PI / 4);
+  sparkSprite = cv;
+}
+function drawStarGlow(t, alpha) {
+  const gv = ease(clamp01((t - TREE_T0) / TREE_GROW));
+  const ss = t >= STAR_T0 ? Math.max(0, easeOutBack(clamp01((t - STAR_T0) / STAR_DUR))) : 0;
+  if (alpha <= 0.01 || gv <= 0.02) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // мягкий отсвет у основания ёлки (как на снегу)
+  const by = cy - BASE_Y * TCE * roseR;
+  const br = roseR * 1.25;
+  ctx.save();
+  ctx.translate(cx, by); ctx.scale(1, 0.26);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, br);
+  g.addColorStop(0, `rgba(96, 190, 150, ${(0.16 * gv * alpha).toFixed(3)})`);
+  g.addColorStop(0.5, `rgba(40, 110, 96, ${(0.07 * gv * alpha).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(20, 60, 60, 0)');
+  ctx.fillStyle = g; ctx.fillRect(-br, -br, br * 2, br * 2);
+  ctx.restore();
+  if (ss <= 0.02) { ctx.restore(); return; }
+  const wy = BASE_Y + (STAR_Y - BASE_Y) * gv;
+  const sy = cy - wy * TCE * roseR;
+  const tw = 0.86 + 0.14 * Math.sin(t * 4.6);
+  const rad = roseR * (0.30 + 0.15 * Math.min(1.15, ss)) * (0.94 + 0.06 * tw);
+  const hg = ctx.createRadialGradient(cx, sy, 0, cx, sy, rad);
+  hg.addColorStop(0, `rgba(255, 236, 170, ${(0.36 * ss * tw * alpha).toFixed(3)})`);
+  hg.addColorStop(0.36, `rgba(255, 190, 90, ${(0.14 * ss * alpha).toFixed(3)})`);
+  hg.addColorStop(1, 'rgba(255, 150, 60, 0)');
+  ctx.fillStyle = hg; ctx.fillRect(cx - rad, sy - rad, rad * 2, rad * 2);
+  if (sparkSprite) {
+    const d = rad * 2.1 * (0.85 + 0.15 * tw);
+    ctx.globalAlpha = Math.min(1, 0.62 * ss * alpha);
+    ctx.drawImage(sparkSprite, cx - d * 0.5, sy - d * 0.5, d, d);
+  }
+  if (moteSprites.length) {                     // пять искорок, кружащих вокруг звезды
+    for (let i = 0; i < 5; i++) {
+      const oa = t * 0.8 + i * TAU / 5;
+      const ox = cx + Math.cos(oa) * rad * 1.02, oy = sy + Math.sin(oa) * rad * 0.44;
+      const tw2 = 0.5 + 0.5 * Math.sin(t * 3.7 + i * 2.1);
+      const dd = rad * (0.12 + 0.10 * tw2) + 4;
+      ctx.globalAlpha = Math.min(1, ss * alpha * (0.25 + 0.65 * tw2));
+      ctx.drawImage(moteSprites[i === 2 ? 1 : 0], ox - dd * 0.5, oy - dd * 0.5, dd, dd);
+    }
+  }
+  ctx.restore();
+}
+
+/* ================= приветствие по буквам ================= */
+let greetVisible = true;
+function updateGreet(t) {
+  if (t > 6.95) {
+    if (greetVisible) { greetVisible = false; greetEl.style.visibility = 'hidden'; }
+    return;
+  }
+  if (!greetVisible) { greetVisible = true; greetEl.style.visibility = 'visible'; }
+  for (let li = 0; li < GLINES.length; li++) {
+    const ln = GLINES[li], chars = greetChars[li];
+    for (let i = 0; i < chars.length; i++) {
+      const pc = chars[i];
+      if (pc.c === ' ') continue;
+      const t0 = ln.start + i * ln.cps;
+      const appear = smooth(t0, t0 + 0.30, t);
+      if (appear <= 0.002) { if (pc.last !== 0) { pc.el.style.opacity = '0'; pc.last = 0; } continue; }
+      const settle = smooth(t0, t0 + 0.55, t);
+      const out = smooth(FADE0 + ln.lag + i * 0.016, FADE1 + ln.lag + i * 0.016, t);
+      const a = appear * (1 - out);
+      if (a <= 0.002) { if (pc.last !== 0) { pc.el.style.opacity = '0'; pc.last = 0; } continue; }
+      const sc = (1.20 - 0.20 * settle) * (1 - 0.06 * out);
+      const ty = (1 - settle) * 0.42 - out * 0.55;
+      pc.el.style.opacity = a.toFixed(3);
+      pc.el.style.transform = `translate3d(0,${ty.toFixed(3)}em,0) scale(${sc.toFixed(3)})`;
+      pc.last = a;
+    }
+  }
+  const oa = smooth(3.38, 3.95, t) * (1 - smooth(FADE0 + 0.04, FADE1 + 0.04, t));
+  if (oa <= 0.002) {
+    if (gornEl.style.opacity !== '0') gornEl.style.opacity = '0';
+  } else {
+    gornEl.style.opacity = oa.toFixed(3);
+    gornEl.style.transform = `scaleX(${(0.35 + 0.65 * smooth(3.38, 4.1, t)).toFixed(3)})`;
+  }
+}
+
+/* ================= код в окне редактора ================= */
+function layoutCode() {
+  const first = rowsEl.firstElementChild;
+  rowH = first ? first.getBoundingClientRect().height : 14;
+  if (!(rowH > 2)) rowH = 14;
+  const bodyH = codeBody.clientHeight - 6;
+  visRows = Math.max(3, Math.floor(bodyH / rowH));
+  maxTop = Math.max(0, PY.length - visRows);
+}
+let codeTopCur = -1;
+function updateCode(t) {
+  let top;
+  const S0 = 0.35, E0 = LOOP;
+  if (t < S0) top = maxTop;
+  else if (t < 0.95) top = mix(maxTop, 1.5, (t - S0) / 0.6);
+  else top = mix(1.5, maxTop, (t - 0.95) / (E0 - 0.95));
+  if (Math.abs(top - codeTopCur) < 0.004) return;
+  codeTopCur = top;
+  rowsEl.style.transform = `translate3d(0,${(-top * rowH).toFixed(2)}px,0)`;
+}
+
+/* ================= пиксельные буферы ================= */
+function buildBuffers() {
+  bgBuf = new Uint32Array(cw * ch);
+  const R = Math.hypot(W, H) * 0.62, AR = roseR * 2.55;
+  const xs = new Float32Array(cw), ys = new Float32Array(ch);
+  for (let x = 0; x < cw; x++) xs[x] = x / dprX - cx;
+  for (let y = 0; y < ch; y++) ys[y] = y / dprY - cy;
+  for (let y = 0; y < ch; y++) {
+    const dy = ys[y], row = y * cw;
+    for (let x = 0; x < cw; x++) {
+      const dx = xs[x], dist = Math.sqrt(dx * dx + dy * dy);
+      // фон: глубокий предновогодний сине-ночной градиент
+      let r, g, b;
+      const t = dist / R;
+      if (t <= 0.42) { const k = t / 0.42; r = 22 - 12 * k; g = 38 - 15 * k; b = 78 - 28 * k; }
+      else if (t < 1) { const k = (t - 0.42) / 0.58; r = 10 - 5 * k; g = 23 - 12 * k; b = 50 - 26 * k; }
+      else { r = 5; g = 10; b = 22; }
+      // изумрудный ореол позади ёлки
+      const ta = dist / AR;
+      if (ta < 1) {
+        if (ta <= 0.5) { const k = ta / 0.5, a = 0.30 - 0.16 * k; r += 28 * a; g += 118 * a; b += 96 * a; }
+        else { const k = (ta - 0.5) / 0.5, a = 0.155 * (1 - k); r += 30 * a; g += 104 * a; b += 92 * a; }
+      }
+      r = r > 255 ? 255 : r; g = g > 255 ? 255 : g; b = b > 255 ? 255 : b;
+      bgBuf[row + x] = 0xff000000 | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
+    }
+  }
+  frameImg = new ImageData(new Uint8ClampedArray(cw * ch * 4), cw, ch);
+  frameBuf = new Uint32Array(frameImg.data.buffer);
+  frameBuf.set(bgBuf);
+  glowImg = new ImageData(new Uint8ClampedArray(gw * gh * 4), gw, gh);
+  glowBuf = new Uint32Array(glowImg.data.buffer);
+}
+
+/* ================= раскладка / resize ================= */
+function resize() {
+  W = Math.max(200, window.innerWidth);
+  H = Math.max(200, window.innerHeight);
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = cw = Math.round(W * DPR);
+  canvas.height = ch = Math.round(H * DPR);
+  dprX = cw / W; dprY = ch / H;
+  gw = Math.max(1, Math.ceil(W * GS));
+  gh = Math.max(1, Math.ceil(H * GS));
+  glowCv.width = gw; glowCv.height = gh;
+
+  const cRect = codeEl.getBoundingClientRect();
+  const areaTop = H * 0.045;
+  const areaBot = cRect.top - H * 0.008;
+  const areaH = Math.max(120, areaBot - areaTop);
+  greetEl.style.top = areaTop.toFixed(1) + 'px';
+  greetEl.style.height = areaH.toFixed(1) + 'px';
+  cx = W * 0.5;
+  roseR = Math.min(W * 0.315, areaH * 0.32);
+  cy = (areaTop + areaBot) * 0.5 + roseR * 0.145;
+  cellW = clamp(W / 162, 2.2, 8);
+  gCellK = Math.min(1.4, Math.max(0.2, (cellW / 4.5) * (cellW / 4.5)));
+  cellH = cellW * 1.50;
+  fontPx = cellW * 1.62;
+  cols = Math.ceil(W / cellW) + 2;
+  rowsN = Math.ceil(H / cellH) + 2;
+  gx = (W - (cols - 1) * cellW) * 0.5;
+  gy = (H - (rowsN - 1) * cellH) * 0.5;
+  S = roseR / cellW;
+  Sy = roseR / cellH;
+  cCol = (cx - gx) / cellW;
+  cRow = (cy - gy) / cellH;
+  zbuf = new Float32Array(cols * rowsN);
+  pickD = new Float32Array(cols * rowsN);
+  shArr = new Float32Array(cols * rowsN);
+  pidArr = new Uint8Array(cols * rowsN);
+  rgbArr = new Uint32Array(cols * rowsN);
+  zbuf.fill(Infinity);
+
+  buildBuffers();
+  layoutCode();
+  buildGlyphs();
+  codeTopCur = -1;
+}
+
+/* ================= главный кадр ================= */
+function draw(t, dt, now) {
+  frameBuf.set(bgBuf);
+  glowBuf.fill(0);
+  const gRaw = clamp01((t - TREE_T0) / TREE_GROW);
+  const gv = ease(gRaw);
+  treeGrowE = gv;
+
+  let treeAlpha = 1;
+  if (t < TREE_T0) {
+    zbuf.fill(Infinity);
+    starPop = 0;
+  } else if (t < DISSOLVE_AT) {
+    renderTree(t, t * YAW_SPEED);
+  } else {
+    treeAlpha = clamp01(1 - (t - DISSOLVE_AT) / 0.9);
+    if (!dissInit) {
+      renderTree(DISSOLVE_AT, DISSOLVE_AT * YAW_SPEED);
+      spawnParticles();
+      dissInit = true;
+    }
+  }
+  const visA = treeAlpha * (0.42 + 0.58 * Math.min(1, gv * 1.5 + 0.16));
+  if (t >= TREE_T0) drawFlower(visA);
+  if (dissInit) drawParticles(dt, t);
+
+  // готовый кадр и свечение — на canvas, дальше только лёгкие слои
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+  ctx.putImageData(frameImg, 0, 0);
+  gctx.putImageData(glowImg, 0, 0);
+  ctx.setTransform(dprX, 0, 0, dprY, 0, 0);
+  drawSpecks(now);
+  compositeGlow(gv, treeAlpha);
+  drawStarGlow(t, treeAlpha);
+  drawMotes(t, treeAlpha);
+  drawSnow(now, 0.95);
+}
+
+/* ================= цикл ================= */
+// ?t=СЕКУНДЫ замораживает анимацию на выбранном моменте (удобно для проверки/скриншотов)
+const FREEZE = new URLSearchParams(location.search).get('t');
+let time = 0, lastNow = 0, loopIdx = -1;
+const frozen = FREEZE !== null && !isNaN(parseFloat(FREEZE));
+if (frozen) time = parseFloat(FREEZE) + 0.0001;
+
+function tick(now) {
+  if (!lastNow) lastNow = now;
+  let dt = (now - lastNow) / 1000;
+  lastNow = now;
+  if (dt > 0.06) dt = 0.06;
+  if (dt < 0) dt = 0;
+  if (!frozen) time += dt;
+
+  const loop = Math.floor(time / LOOP);
+  const t = time - loop * LOOP;
+  if (loop !== loopIdx) {
+    loopIdx = loop;
+    dissInit = false;
+    particles = [];
+  }
+  if (loopIdx === -1) loopIdx = loop;
+  updateGreet(t);
+  updateCode(t);
+  draw(t, frozen ? 0 : dt, time);
+  requestAnimationFrame(tick);
+}
+
+let rzPending = false;
+function onResize() {
+  if (rzPending) return;
+  rzPending = true;
+  requestAnimationFrame(() => { rzPending = false; resize(); });
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', onResize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+
+buildSpecks();
+buildSnow();
+buildMotes();
+buildSpark();
+resize();
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
+</script>
+</body>
+</html>
