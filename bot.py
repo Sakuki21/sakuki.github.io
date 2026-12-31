@@ -19,7 +19,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 TOKEN = os.environ.get("TG_TOKEN", "9220926365:AAF5tEJV9DprPgGKlWzulq4AkN5blhqRxrA").strip()
-APP_URL = os.environ.get("APP_URL", "https://sakuki.github.io").strip()
+APP_URL = os.environ.get("APP_URL", "https://sakuki21.github.io/sakuki.github.io/").strip()
 INLINE_APP_URL_OVERRIDE = os.environ.get("INLINE_APP_URL", "https://t.me/hnybrigada_bot/nhy").strip()
 BOT_USERNAME = "@hnybrigada_bot"
 INLINE_APP_URL = "https://t.me/hnybrigada_bot/nhy"
